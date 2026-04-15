@@ -1,0 +1,225 @@
+import React, { useEffect, useMemo, useState } from "react";
+
+export default function ASG_IT_System() {
+  const [page, setPage] = useState("dashboard");
+
+  const [networkDevices, setNetworkDevices] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [users, setUsers] = useState([]);
+
+  const [search, setSearch] = useState("");
+
+  // Load from localStorage
+  useEffect(() => {
+    setNetworkDevices(JSON.parse(localStorage.getItem("nd") || "[]"));
+    setAssets(JSON.parse(localStorage.getItem("as") || "[]"));
+    setTransactions(JSON.parse(localStorage.getItem("tr") || "[]"));
+    setUsers(JSON.parse(localStorage.getItem("us") || "[]"));
+  }, []);
+
+  // Save to localStorage
+  useEffect(() => {
+    localStorage.setItem("nd", JSON.stringify(networkDevices));
+  }, [networkDevices]);
+
+  useEffect(() => {
+    localStorage.setItem("as", JSON.stringify(assets));
+  }, [assets]);
+
+  useEffect(() => {
+    localStorage.setItem("tr", JSON.stringify(transactions));
+  }, [transactions]);
+
+  useEffect(() => {
+    localStorage.setItem("us", JSON.stringify(users));
+  }, [users]);
+
+  // Stats
+  const stats = useMemo(() => {
+    return {
+      totalDevices: networkDevices.length,
+      totalAssets: assets.length,
+      issuedAssets: assets.filter(a => a.status === "Issued").length,
+      repairAssets: assets.filter(a => a.status === "Repair").length,
+      downDevices: networkDevices.filter(d => d.status === "Down").length,
+    };
+  }, [networkDevices, assets]);
+
+  // Add Network Device
+  const addDevice = (e) => {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    const obj = {
+      id: Date.now(),
+      name: form.get("name"),
+      type: form.get("type"),
+      ip: form.get("ip"),
+      username: form.get("username"),
+      password: form.get("password"),
+      location: form.get("location"),
+      admin: form.get("admin"),
+      backup: form.get("backup"),
+      status: form.get("status"),
+    };
+    setNetworkDevices([...networkDevices, obj]);
+    e.target.reset();
+  };
+
+  // Add Asset
+  const addAsset = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const obj = {
+      id: Date.now(),
+      name: f.get("name"),
+      brand: f.get("brand"),
+      serial: f.get("serial"),
+      status: f.get("status"),
+      assigned: f.get("assigned"),
+    };
+    setAssets([...assets, obj]);
+    e.target.reset();
+  };
+
+  // Issue Asset
+  const issueAsset = (assetId, employee) => {
+    const updated = assets.map(a =>
+      a.id === assetId ? { ...a, status: "Issued", assigned: employee } : a
+    );
+    setAssets(updated);
+
+    setTransactions([
+      ...transactions,
+      {
+        id: Date.now(),
+        assetId,
+        employee,
+        date: new Date().toLocaleDateString(),
+        status: "Issued",
+      },
+    ]);
+  };
+
+  // Return Asset
+  const returnAsset = (assetId) => {
+    const updated = assets.map(a =>
+      a.id === assetId ? { ...a, status: "Available", assigned: "" } : a
+    );
+    setAssets(updated);
+
+    setTransactions([
+      ...transactions,
+      {
+        id: Date.now(),
+        assetId,
+        employee: "Returned",
+        date: new Date().toLocaleDateString(),
+        status: "Returned",
+      },
+    ]);
+  };
+
+  const filteredAssets = assets.filter(a =>
+    a.name.toLowerCase().includes(search.toLowerCase()) ||
+    a.serial?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div style={{ fontFamily: "Arial", padding: 20 }}>
+      <h1>🧠 ASG IT System</h1>
+
+      {/* NAV */}
+      <div style={{ marginBottom: 20 }}>
+        <button onClick={() => setPage("dashboard")}>Dashboard</button>
+        <button onClick={() => setPage("network")}>Network</button>
+        <button onClick={() => setPage("assets")}>Assets</button>
+        <button onClick={() => setPage("issues")}>Issue/Return</button>
+      </div>
+
+      {/* DASHBOARD */}
+      {page === "dashboard" && (
+        <div>
+          <h2>📊 Dashboard</h2>
+          <p>Total Devices: {stats.totalDevices}</p>
+          <p>Down Devices: {stats.downDevices}</p>
+          <p>Total Assets: {stats.totalAssets}</p>
+          <p>Issued Assets: {stats.issuedAssets}</p>
+          <p>In Repair: {stats.repairAssets}</p>
+        </div>
+      )}
+
+      {/* NETWORK */}
+      {page === "network" && (
+        <div>
+          <h2>🌐 Network Devices</h2>
+          <form onSubmit={addDevice}>
+            <input name="name" placeholder="Device Name" required />
+            <input name="type" placeholder="Type" />
+            <input name="ip" placeholder="IP Address" />
+            <input name="username" placeholder="Username" />
+            <input name="password" placeholder="Password" />
+            <input name="location" placeholder="Location" />
+            <input name="admin" placeholder="Admin" />
+            <input name="backup" placeholder="Backup Admin" />
+            <select name="status">
+              <option>Active</option>
+              <option>Down</option>
+            </select>
+            <button>Add</button>
+          </form>
+
+          {networkDevices.map(d => (
+            <div key={d.id} style={{ border: "1px solid #ccc", margin: 5, padding: 5 }}>
+              {d.name} | {d.ip} | {d.status}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ASSETS */}
+      {page === "assets" && (
+        <div>
+          <h2>💻 IT Assets</h2>
+          <input
+            placeholder="Search asset"
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <form onSubmit={addAsset}>
+            <input name="name" placeholder="Asset Name" required />
+            <input name="brand" placeholder="Brand" />
+            <input name="serial" placeholder="Serial" />
+            <select name="status">
+              <option>Available</option>
+              <option>Repair</option>
+            </select>
+            <input name="assigned" placeholder="Assigned To" />
+            <button>Add</button>
+          </form>
+
+          {filteredAssets.map(a => (
+            <div key={a.id} style={{ border: "1px solid #ddd", margin: 5, padding: 5 }}>
+              <b>{a.name}</b> | {a.status} | {a.assigned}
+              <br />
+              <button onClick={() => issueAsset(a.id, "Employee A")}>Issue</button>
+              <button onClick={() => returnAsset(a.id)}>Return</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ISSUE */}
+      {page === "issues" && (
+        <div>
+          <h2>🔁 Transactions</h2>
+          {transactions.map(t => (
+            <div key={t.id} style={{ borderBottom: "1px solid #eee" }}>
+              Asset ID: {t.assetId} | {t.status} | {t.date}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
